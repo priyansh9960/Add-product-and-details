@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Kanban • CRUD</title>
+  <style>
+    :root{ --bg:#0f1724; --muted:#9aa6bd; --accent:#6ee7b7; --glass:rgba(255,255,255,0.03); --radius:12px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; }
+    html,body{height:100%}
+    body{ margin:0; background: linear-gradient(180deg,#071028 0%, #071b2b 100%); color:#e6eef6; display:flex; align-items:center; justify-content:center; padding:24px }
+    .app{ width:100%; max-width:960px; background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); border-radius:16px; box-shadow:0 10px 30px rgba(2,6,23,0.6); padding:20px; box-sizing:border-box }
+    header{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px }
+    button{ background:var(--glass); border:1px solid rgba(255,255,255,0.03); color:inherit; padding:8px 12px; border-radius:10px; cursor:pointer; font-size:13px }
+    button.primary{ background: linear-gradient(90deg,var(--accent), #3ee8c0); color:#063b2f; font-weight:600; border:none }
+    .muted{ color:var(--muted) }
+    .badge{ font-size:12px; padding:6px; border-radius:999px; background:rgba(255,255,255,0.02) }
+    .panel{ background:rgba(255,255,255,0.02); padding:12px; border-radius:12px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.02) }
+    .board{ display:grid; grid-template-columns: repeat(3, 1fr); gap:12px }
+    .column{ background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.03); border-radius:12px; padding:10px; min-height:220px }
+    .column-header{ display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; font-size:13px; color:var(--muted) }
+    .dropzone{ min-height:180px; display:flex; flex-direction:column; gap:10px }
+    .card{ background:linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.03)); border:1px solid rgba(255,255,255,0.04); border-radius:10px; padding:10px; cursor:grab }
+    .card:active{ cursor:grabbing }
+    .card-title{ font-weight:600 }
+    .card-meta{ font-size:12px; color:var(--muted) }
+    .column.highlight{ outline:2px dashed rgba(255,255,255,0.08) }
+    footer{ margin-top:14px; font-size:13px; color:var(--muted); display:flex; justify-content:space-between; gap:10px; align-items:center; flex-wrap:wrap }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1 style="font-size:20px;margin:0">Kanban Board</h1>
+        <div class="muted">Drag cards between columns to change status.</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <button id="btnBack" class="ghost" title="Back to CRUD">Back</button>
+        <button id="btnLogout" class="ghost" title="Sign out">Logout</button>
+        <div class="badge" id="countTodo">Todo: 0</div>
+        <div class="badge" id="countInProgress">In Progress: 0</div>
+        <div class="badge" id="countDone">Done: 0</div>
+      </div>
+    </header>
+
+    <section class="panel">
+      <div id="boardContainer" class="board"></div>
+    </section>
+
+    <footer>
+      <div class="muted">Storage key: <code id="storageKey" class="muted">...</code></div>
+      <div class="muted">Built with vanilla JS • localStorage</div>
+    </footer>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'crud_app_items_v1';
+    const AUTH_KEY = 'crud_app_auth_v1';
+    const STATUSES = ['todo','inprogress','done'];
+    const STATUS_LABEL = { todo:'To Do', inprogress:'In Progress', done:'Done' };
+    const boardContainer = document.getElementById('boardContainer');
+    const countTodo = document.getElementById('countTodo');
+    const countInProgress = document.getElementById('countInProgress');
+    const countDone = document.getElementById('countDone');
+    document.getElementById('storageKey').textContent = STORAGE_KEY;
+
+    function getAuth(){
+      const local = localStorage.getItem(AUTH_KEY);
+      const session = sessionStorage.getItem(AUTH_KEY);
+      try { return local ? JSON.parse(local) : (session ? JSON.parse(session) : null); } catch { return null; }
+    }
+    function requireAuth(){ if (!getAuth()){ window.location.href = 'LOGIN.HTML'; return false; } return true; }
+
+    function saveAll(arr){ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(arr)); }catch{} }
+    function loadAll(){ try{ const raw = localStorage.getItem(STORAGE_KEY); if(!raw) return []; const parsed = JSON.parse(raw); return Array.isArray(parsed)?parsed:[]; }catch{ return []; } }
+    function escapeHtml(str){ if(!str) return ''; return String(str).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
+
+    let items = [];
+
+    function renderBoard(){
+      const groups = { todo:[], inprogress:[], done:[] };
+      items.forEach(it => { const s = STATUSES.includes(it.status) ? it.status : 'todo'; groups[s].push(it); });
+      boardContainer.innerHTML = '';
+      STATUSES.forEach(status => {
+        const col = document.createElement('div'); col.className='column'; col.setAttribute('data-status', status);
+        const header = document.createElement('div'); header.className='column-header'; header.innerHTML = `<span>${STATUS_LABEL[status]}</span><span class="badge">${groups[status].length}</span>`;
+        const zone = document.createElement('div'); zone.className='dropzone'; zone.setAttribute('data-status', status);
+        groups[status].forEach(item => { const card = document.createElement('div'); card.className='card'; card.setAttribute('draggable','true'); card.setAttribute('data-id', item.id); card.innerHTML = `<div class="card-title">${escapeHtml(item.title)}</div><div class="card-meta">${escapeHtml(item.description||'')}</div>`; card.addEventListener('dragstart', e=>{ e.dataTransfer.setData('text/plain', item.id); }); zone.appendChild(card); });
+        zone.addEventListener('dragover', e=>{ e.preventDefault(); col.classList.add('highlight'); });
+        zone.addEventListener('dragleave', ()=> col.classList.remove('highlight'));
+        zone.addEventListener('drop', e=>{ e.preventDefault(); col.classList.remove('highlight'); const id = e.dataTransfer.getData('text/plain'); if(!id) return; const idx = items.findIndex(it => it.id === id); if(idx!==-1){ items[idx] = { ...items[idx], status }; saveAll(items); renderBoard(); } });
+        col.appendChild(header); col.appendChild(zone); boardContainer.appendChild(col);
+      });
+      countTodo.textContent = 'Todo: ' + groups.todo.length;
+      countInProgress.textContent = 'In Progress: ' + groups.inprogress.length;
+      countDone.textContent = 'Done: ' + groups.done.length;
+    }
+
+    function init(){ if (!requireAuth()) return; items = loadAll(); renderBoard(); }
+
+    document.getElementById('btnBack').addEventListener('click', ()=>{ window.location.href = 'INDEX.HTML'; });
+    document.getElementById('btnLogout').addEventListener('click', ()=>{ localStorage.removeItem(AUTH_KEY); sessionStorage.removeItem(AUTH_KEY); window.location.href = 'LOGIN.HTML'; });
+    init();
+  </script>
+</body>
+</html>
+

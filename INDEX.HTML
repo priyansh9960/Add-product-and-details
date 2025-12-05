@@ -1,0 +1,882 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>CRUD App (localStorage) — Single File</title>
+  <style>
+    /* Basic, modern, responsive styling */
+    :root{
+      --bg:#0f1724;
+      --card:#0b1220;
+      --muted:#9aa6bd;
+      --accent:#6ee7b7;
+      --danger:#ff6b6b;
+      --glass: rgba(255,255,255,0.03);
+      --radius:12px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    html,body{height:100%}
+    body{
+      margin:0;
+      background: linear-gradient(180deg,#071028 0%, #071b2b 100%);
+      color:#e6eef6;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:24px;
+    }
+
+    .app {
+      width:100%;
+      max-width:960px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border-radius:16px;
+      box-shadow: 0 10px 30px rgba(2,6,23,0.6);
+      padding:20px;
+      box-sizing:border-box;
+    }
+
+    header {
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      margin-bottom:14px;
+    }
+    header h1{
+      font-size:20px;
+      margin:0;
+      letter-spacing:0.2px;
+    }
+    header p{margin:0;font-size:13px;color:var(--muted)}
+
+    .controls{
+      display:flex;
+      gap:8px;
+      align-items:center;
+      flex-wrap:wrap;
+    }
+    button {
+      background:var(--glass);
+      border:1px solid rgba(255,255,255,0.03);
+      color:inherit;
+      padding:8px 12px;
+      border-radius:10px;
+      cursor:pointer;
+      font-size:13px;
+    }
+    button.primary{
+      background: linear-gradient(90deg,var(--accent), #3ee8c0);
+      color:#063b2f;
+      font-weight:600;
+      border: none;
+    }
+    button.ghost{
+      background:transparent;
+      border:1px dashed rgba(255,255,255,0.04);
+    }
+
+    main{
+      display:grid;
+      grid-template-columns: 360px 1fr;
+      gap:16px;
+    }
+
+
+    /* Form */
+    .panel{
+      background:rgba(255,255,255,0.02);
+      padding:12px;
+      border-radius:12px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.02);
+    }
+    form label{ display:block; font-size:13px; color:var(--muted); margin-bottom:6px; }
+    input[type="text"], textarea, select{
+      width:100%;
+      padding:10px 12px;
+      border-radius:8px;
+      border:1px solid rgba(255,255,255,0.03);
+      background:transparent;
+      color:inherit;
+      box-sizing:border-box;
+      font-size:14px;
+    }
+    textarea{min-height:100px; resize:vertical;}
+    .form-row{margin-bottom:12px}
+
+    /* List */
+    .list-header{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:8px;
+      margin-bottom:8px;
+    }
+    .search {
+      display:flex;
+      gap:8px;
+      align-items:center;
+    }
+    .list {
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+    }
+    .item {
+      display:flex;
+      gap:12px;
+      align-items:flex-start;
+      justify-content:space-between;
+      background:linear-gradient(90deg, rgba(255,255,255,0.01), rgba(255,255,255,0.02));
+      padding:10px;
+      border-radius:10px;
+      border:1px solid rgba(255,255,255,0.02);
+    }
+    .item-left{display:flex;gap:12px;align-items:center;flex:1}
+    .item-title{font-weight:600}
+    .item-meta{font-size:12px;color:var(--muted)}
+    .actions{display:flex;gap:6px}
+
+    .empty{
+      text-align:center;
+      padding:26px 12px;
+      color:var(--muted);
+      border-radius:10px;
+      background:rgba(255,255,255,0.01);
+    }
+
+    footer{
+      margin-top:14px;
+      font-size:13px;
+      color:var(--muted);
+      display:flex;
+      justify-content:space-between;
+      gap:10px;
+      align-items:center;
+      flex-wrap:wrap;
+    }
+
+    /* small screens */
+    @media (max-width:900px){
+      main{grid-template-columns:1fr; }
+      .controls{justify-content:flex-end}
+    }
+
+    /* tiny helpers */
+    .muted{color:var(--muted)}
+    .danger{color:var(--danger)}
+    .sr-only{
+      position:absolute!important;
+      width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;
+    }
+    .badge{
+      font-size:12px;padding:6px;border-radius:999px;background:rgba(255,255,255,0.02)
+    }
+    .toast{
+      padding:10px 12px;border-radius:8px;background:rgba(0,0,0,0.3);display:inline-block
+    }
+  </style>
+</head>
+<body>
+  <div class="app" role="application" aria-labelledby="app-title">
+    <header>
+      <div>
+        <h1 id="app-title">Simple CRUD (localStorage)</h1>
+        <p class="muted">Create, read, update, delete — stores locally. Optional demo API sync.</p>
+      </div>
+
+      <div class="controls" aria-hidden="false">
+        <button id="btnLogout" class="ghost" title="Sign out">Logout</button>
+        <button id="btnKanban" class="ghost" title="Open Kanban">Kanban</button>
+        <div id="networkStatus" class="muted" aria-live="polite">Status: <span id="netText">Local</span></div>
+        <button id="btnClear" class="ghost" title="Clear all data (resets app)">Reset</button>
+        <button id="btnExport" class="ghost" title="Export items as JSON">Export</button>
+        <button id="btnImport" class="ghost" title="Import JSON">Import</button>
+        <button id="btnToggleApi" class="ghost" title="Toggle demo API sync">Demo API: Off</button>
+        <button id="btnNew" class="primary" title="Add new item">+ New item</button>
+      </div>
+    </header>
+
+    <main>
+      <!-- Left: Create/Edit form -->
+      <section class="panel" aria-labelledby="formTitle">
+        <h2 id="formTitle" style="margin-top:0;font-size:16px">Add / Edit item</h2>
+        <form id="itemForm" novalidate>
+          <input type="hidden" id="itemId" />
+          <div class="form-row">
+            <label for="title">Title <span aria-hidden="true" class="muted">•</span></label>
+            <input id="title" name="title" type="text" required maxlength="120" placeholder="e.g., Buy groceries" />
+            <div id="titleError" class="muted" style="font-size:12px;display:none">Title is required.</div>
+          </div>
+
+          <div class="form-row">
+            <label for="description">Description</label>
+            <textarea id="description" name="description" maxlength="700" placeholder="Details, notes, phone, etc."></textarea>
+          </div>
+
+          <div class="form-row" style="display:flex;gap:8px;align-items:center">
+            <label for="favorite" style="margin:0;min-width:70px">Mark</label>
+            <select id="favorite" name="favorite" aria-label="Mark as">
+              <option value="none">None</option>
+              <option value="favorite">Favorite</option>
+              <option value="important">Important</option>
+            </select>
+            <div style="margin-left:auto;display:flex;gap:8px">
+              <button type="submit" class="primary" id="saveBtn">Save</button>
+              <button type="button" id="cancelBtn" class="ghost">Cancel</button>
+            </div>
+          </div>
+        </form>
+
+        <div id="formNote" class="muted" style="font-size:13px;margin-top:8px">
+          <strong>Tip:</strong> You can edit an item by clicking "Edit" in the list. Use the Reset button to clear all data.
+        </div>
+      </section>
+
+      <!-- Right: List and search -->
+      <section>
+        <div class="panel">
+          <div class="list-header">
+            <div style="display:flex;gap:10px;align-items:center">
+              <div class="badge" id="countBadge">0 items</div>
+              <div class="muted" id="lastSync">Last sync: never</div>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:8px">
+              <div class="search">
+                <input id="searchInput" type="text" placeholder="Search title or description" aria-label="Search items" />
+              </div>
+              <select id="sortSelect" aria-label="Sort items">
+                <option value="newest">Newest</option>
+                <option value="oldest">Oldest</option>
+                <option value="alpha">Title A→Z</option>
+                <option value="alpha_desc">Title Z→A</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="listContainer" class="list" aria-live="polite" aria-relevant="additions removals text"></div>
+          <div id="emptyState" class="empty" hidden>
+            No items yet — add one using the form on the left or click <strong>+ New item</strong>.
+          </div>
+        </div>
+
+        
+      </section>
+    </main>
+
+    <footer>
+      <div class="muted">Built with vanilla JS • localStorage</div>
+      <div class="muted">Storage key: <code id="storageKey" class="muted">...</code></div>
+    </footer>
+
+    <!-- Hidden file input for import -->
+    <input type="file" id="importFile" accept="application/json" class="sr-only" />
+
+    <!-- Live region for a11y notifications -->
+    <div id="liveAnnounce" aria-live="assertive" class="sr-only"></div>
+
+  </div>
+
+  <script>
+    /*************************************************************************
+     * Single-file CRUD App (localStorage)
+     * - storage helpers: saveAll, loadAll, generateId
+     * - create/read/update/delete with undo buffer
+     * - optional demo API sync (JSONPlaceholder) hook
+     * - accessible: labels, aria-live, keyboard focus management
+     *
+     * Key decisions:
+     * - localStorage key: 'crud_app_items_v1' (versioned)
+     * - items = array of objects {id, title, description, favorite, createdAt, updatedAt}
+     *
+     *************************************************************************/
+
+    (function(){
+      /* ---------- App constants ---------- */
+      const STORAGE_KEY = 'crud_app_items_v1';
+      const UNDO_EXPIRE_MS = 5000; // allow undo for 5s
+      const DEMO_API = 'https://jsonplaceholder.typicode.com/todos'; // read/write simulated
+      const AUTH_KEY = 'crud_app_auth_v1';
+      const STATUSES = ['todo','inprogress','done'];
+      const STATUS_LABEL = { todo:'To Do', inprogress:'In Progress', done:'Done' };
+
+      /* ---------- DOM refs ---------- */
+      const el = {
+        listContainer: document.getElementById('listContainer'),
+        emptyState: document.getElementById('emptyState'),
+        countBadge: document.getElementById('countBadge'),
+        lastSync: document.getElementById('lastSync'),
+        storageKey: document.getElementById('storageKey'),
+        itemForm: document.getElementById('itemForm'),
+        title: document.getElementById('title'),
+        description: document.getElementById('description'),
+        favorite: document.getElementById('favorite'),
+        itemId: document.getElementById('itemId'),
+        saveBtn: document.getElementById('saveBtn'),
+        cancelBtn: document.getElementById('cancelBtn'),
+        btnNew: document.getElementById('btnNew'),
+        btnClear: document.getElementById('btnClear'),
+        btnExport: document.getElementById('btnExport'),
+        btnImport: document.getElementById('btnImport'),
+        importFile: document.getElementById('importFile'),
+        btnToggleApi: document.getElementById('btnToggleApi'),
+        btnLogout: document.getElementById('btnLogout'),
+        btnKanban: document.getElementById('btnKanban'),
+        netText: document.getElementById('netText'),
+        searchInput: document.getElementById('searchInput'),
+        sortSelect: document.getElementById('sortSelect'),
+        undoInfo: document.getElementById('undoInfo'),
+        liveAnnounce: document.getElementById('liveAnnounce'),
+        titleError: document.getElementById('titleError'),
+        lastSyncText: document.getElementById('lastSync'),
+        boardContainer: document.getElementById('boardContainer'),
+        countTodo: document.getElementById('countTodo'),
+        countInProgress: document.getElementById('countInProgress'),
+        countDone: document.getElementById('countDone'),
+      };
+
+      document.getElementById('storageKey').textContent = STORAGE_KEY;
+
+      /* ---------- App state ---------- */
+      let items = []; // in-memory
+      let undoBuffer = null; // {item, timeoutId}
+      let useDemoApi = false;
+      let lastSyncTime = null;
+
+      /* ---------- Helpers: storage ---------- */
+      function getAuth(){
+        const local = localStorage.getItem(AUTH_KEY);
+        const session = sessionStorage.getItem(AUTH_KEY);
+        try {
+          return local ? JSON.parse(local) : (session ? JSON.parse(session) : null);
+        } catch { return null; }
+      }
+
+      function requireAuth(){
+        const auth = getAuth();
+        if (!auth) {
+          window.location.href = 'LOGIN.HTML';
+          return false;
+        }
+        return true;
+      }
+      function saveAll(arr){
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+          console.debug('Saved', arr.length, 'items');
+          announce('Saved changes locally.');
+        } catch (err) {
+          console.error('saveAll error', err);
+          announce('Failed to save to localStorage.');
+        }
+      }
+
+      function loadAll(){
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return [];
+          const parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed)) return [];
+          return parsed;
+        } catch (err) {
+          console.error('loadAll parse error', err);
+          return [];
+        }
+      }
+
+      function generateId(){
+        // deterministic-enough id: timestamp + random 3-digit
+        return String(Date.now()) + '-' + Math.floor(Math.random()*900+100);
+      }
+
+      /* ---------- UI helpers ---------- */
+      function announce(msg){
+        el.liveAnnounce.textContent = msg;
+        // also console
+        console.log('announce:', msg);
+      }
+
+      function formatDate(ts){
+        const d = new Date(ts);
+        return d.toLocaleString();
+      }
+
+      function updateCount(){
+        el.countBadge.textContent = items.length + (items.length === 1 ? ' item' : ' items');
+      }
+
+      function showEmptyState(){
+        el.emptyState.hidden = items.length > 0;
+      }
+
+      /* ---------- Render ---------- */
+      function renderList(){
+        // apply search + sort
+        const q = el.searchInput.value.trim().toLowerCase();
+        let list = items.slice();
+
+        if (q){
+          list = list.filter(it => (it.title + ' ' + (it.description||'')).toLowerCase().includes(q));
+        }
+
+        switch(el.sortSelect.value){
+          case 'newest': list.sort((a,b) => b.createdAt - a.createdAt); break;
+          case 'oldest': list.sort((a,b) => a.createdAt - b.createdAt); break;
+          case 'alpha': list.sort((a,b) => a.title.localeCompare(b.title)); break;
+          case 'alpha_desc': list.sort((a,b) => b.title.localeCompare(a.title)); break;
+        }
+
+        el.listContainer.innerHTML = '';
+
+        if (list.length === 0){
+          showEmptyState();
+          updateCount();
+          return;
+        }
+
+        showEmptyState(); // hide when items exist
+        list.forEach(item => {
+          const node = document.createElement('div');
+          node.className = 'item';
+          node.setAttribute('data-id', item.id);
+
+          node.innerHTML = `
+            <div class="item-left">
+              <div style="min-width:28px">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M5 12h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path>
+                </svg>
+              </div>
+              <div style="flex:1">
+                <div class="item-title">${escapeHtml(item.title)}</div>
+                <div class="item-meta">${escapeHtml(item.description || '')}</div>
+                <div class="item-meta" style="margin-top:6px">${item.favorite !== 'none' ? '<strong>'+escapeHtml(item.favorite)+'</strong> · ' : ''} Created: ${formatDate(item.createdAt)}${item.updatedAt ? ' · Updated: '+formatDate(item.updatedAt) : ''}</div>
+              </div>
+            </div>
+
+            <div class="actions" role="group" aria-label="Item actions">
+              <button data-action="edit" title="Edit item">Edit</button>
+              <button data-action="delete" title="Delete item">Delete</button>
+            </div>
+          `;
+
+          // attach handlers
+          const editBtn = node.querySelector('button[data-action="edit"]');
+          const delBtn = node.querySelector('button[data-action="delete"]');
+
+          editBtn.addEventListener('click', () => beginEdit(item.id));
+          delBtn.addEventListener('click', () => confirmDelete(item.id));
+
+          el.listContainer.appendChild(node);
+        });
+
+        updateCount();
+      }
+
+      function renderBoard(){
+        if (!el.boardContainer) return;
+        const groups = { todo:[], inprogress:[], done:[] };
+        items.forEach(it => {
+          const s = STATUSES.includes(it.status) ? it.status : 'todo';
+          groups[s].push(it);
+        });
+        el.boardContainer.innerHTML = '';
+
+        STATUSES.forEach(status => {
+          const col = document.createElement('div');
+          col.className = 'column';
+          col.setAttribute('data-status', status);
+          const header = document.createElement('div');
+          header.className = 'column-header';
+          header.innerHTML = `<span>${STATUS_LABEL[status]}</span><span class="badge">${groups[status].length}</span>`;
+          const zone = document.createElement('div');
+          zone.className = 'dropzone';
+          zone.setAttribute('data-status', status);
+
+          groups[status].forEach(item => {
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.setAttribute('draggable','true');
+            card.setAttribute('data-id', item.id);
+            card.innerHTML = `
+              <div class="card-title">${escapeHtml(item.title)}</div>
+              <div class="card-meta">${escapeHtml(item.description || '')}</div>
+            `;
+            card.addEventListener('dragstart', e => {
+              e.dataTransfer.setData('text/plain', item.id);
+            });
+            zone.appendChild(card);
+          });
+
+          zone.addEventListener('dragover', e => {
+            e.preventDefault();
+            col.classList.add('highlight');
+          });
+          zone.addEventListener('dragleave', () => col.classList.remove('highlight'));
+          zone.addEventListener('drop', e => {
+            e.preventDefault();
+            col.classList.remove('highlight');
+            const id = e.dataTransfer.getData('text/plain');
+            if (!id) return;
+            updateItem(id, {status});
+            renderBoard();
+          });
+
+          col.appendChild(header);
+          col.appendChild(zone);
+          el.boardContainer.appendChild(col);
+        });
+
+        el.countTodo.textContent = 'Todo: ' + groups.todo.length;
+        el.countInProgress.textContent = 'In Progress: ' + groups.inprogress.length;
+        el.countDone.textContent = 'Done: ' + groups.done.length;
+      }
+
+      /* ---------- CRUD operations ---------- */
+      function createItem({title, description, favorite}){
+        const now = Date.now();
+        const item = {
+          id: generateId(),
+          title: title.trim(),
+          description: description ? description.trim() : '',
+          favorite: favorite || 'none',
+          status: 'todo',
+          createdAt: now,
+          updatedAt: null
+        };
+        items.push(item);
+        saveAll(items);
+        renderList();
+        renderBoard();
+        announce('Item created.');
+        return item;
+      }
+
+      function updateItem(id, data){
+        const idx = items.findIndex(it => it.id === id);
+        if (idx === -1) return null;
+        const now = Date.now();
+        items[idx] = {...items[idx], ...data, updatedAt: now};
+        saveAll(items);
+        renderList();
+        renderBoard();
+        announce('Item updated.');
+        return items[idx];
+      }
+
+      function deleteItem(id){
+        const idx = items.findIndex(it => it.id === id);
+        if (idx === -1) return null;
+        const [removed] = items.splice(idx,1);
+        saveAll(items);
+        renderList();
+        renderBoard();
+        return removed;
+      }
+
+      /* ---------- Edit flow ---------- */
+      function beginEdit(id){
+        const item = items.find(it => it.id === id);
+        if (!item) return;
+        el.itemId.value = item.id;
+        el.title.value = item.title;
+        el.description.value = item.description || '';
+        el.favorite.value = item.favorite || 'none';
+        el.title.focus();
+        el.saveBtn.textContent = 'Update';
+        announce('Editing item "' + item.title + '".');
+      }
+
+      function resetForm(){
+        el.itemId.value = '';
+        el.title.value = '';
+        el.description.value = '';
+        el.favorite.value = 'none';
+        el.saveBtn.textContent = 'Save';
+        el.titleError.style.display = 'none';
+      }
+
+      /* ---------- Delete with undo ---------- */
+      function confirmDelete(id){
+        // simple confirm modal (browser)
+        const item = items.find(it => it.id === id);
+        if (!item) return;
+        if (!confirm('Delete "'+item.title+'"? This action can be undone for ' + (UNDO_EXPIRE_MS/1000) + ' seconds.')) return;
+        performDeleteWithUndo(id);
+      }
+
+      function performDeleteWithUndo(id){
+        const removed = deleteItem(id);
+        if (!removed) return;
+        // setup undo
+        if (undoBuffer && undoBuffer.timeoutId) clearTimeout(undoBuffer.timeoutId);
+        const timeoutId = setTimeout(() => {
+          undoBuffer = null;
+          if (el.undoInfo) el.undoInfo.textContent = 'No recent deletes.';
+          announce('Delete finalized.');
+        }, UNDO_EXPIRE_MS);
+        undoBuffer = {item: removed, timeoutId};
+        el.undoInfo.textContent = `Deleted "${removed.title}". Undo available for ${UNDO_EXPIRE_MS/1000}s.`;
+        // show undo affordance via browser confirm semantics -> we'll also provide keyboard undo (Ctrl+Z)
+        // add temporary Undo button in undoInfo
+        const undoBtn = document.createElement('button');
+        undoBtn.textContent = 'Undo';
+        undoBtn.style.marginLeft = '8px';
+        undoBtn.addEventListener('click', doUndo);
+        // clear previous children
+        if (el.undoInfo){
+          el.undoInfo.innerHTML = `Deleted "${escapeHtml(removed.title)}". Undo available for ${UNDO_EXPIRE_MS/1000}s.`;
+          el.undoInfo.appendChild(undoBtn);
+          undoBtn.focus();
+        }
+
+        // also add key handler: Ctrl+Z to undo
+        function keyHandler(e){
+          if ((e.ctrlKey || e.metaKey) && e.key === 'z') doUndo();
+        }
+        window.addEventListener('keydown', keyHandler, {once:true});
+
+        announce('Item deleted. You can undo.');
+      }
+
+      function doUndo(){
+        if (!undoBuffer) return;
+        // re-insert at front (or at original createdAt order)
+        items.push(undoBuffer.item);
+        saveAll(items);
+        renderList();
+        clearTimeout(undoBuffer.timeoutId);
+        announce('Delete undone.');
+        if (el.undoInfo) el.undoInfo.textContent = `Undo: restored "${escapeHtml(undoBuffer.item.title)}".`;
+        undoBuffer = null;
+      }
+
+      /* ---------- Import/Export & Reset ---------- */
+      function exportJSON(){
+        const dataStr = JSON.stringify(items, null, 2);
+        const blob = new Blob([dataStr], {type:'application/json'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'crud_items_export.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        announce('Export started.');
+      }
+
+      function importJSONFile(file){
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = e => {
+          try {
+            const parsed = JSON.parse(e.target.result);
+            if (!Array.isArray(parsed)) throw new Error('Invalid file format: expected an array');
+            // Basic validation: ensure each item has title & id
+            const valid = parsed.every(it => typeof it.title === 'string' && (it.id || it.createdAt));
+            if (!valid) throw new Error('Invalid item structure');
+            // normalize ids
+          const normalized = parsed.map(it => ({
+            id: it.id || generateId(),
+            title: String(it.title),
+            description: it.description || '',
+            favorite: it.favorite || 'none',
+            status: STATUSES.includes(it.status) ? it.status : 'todo',
+            createdAt: it.createdAt || Date.now(),
+            updatedAt: it.updatedAt || null
+          }));
+          items = normalized;
+          saveAll(items);
+          renderList();
+          renderBoard();
+          announce('Import complete.');
+        } catch (err) {
+            alert('Import failed: ' + err.message);
+            console.error(err);
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      function resetAll(){
+        if (!confirm('Clear all items and reset app? This cannot be undone.')) return;
+        items = [];
+        saveAll(items);
+        renderList();
+        renderBoard();
+        announce('All data cleared.');
+      }
+
+      /* ---------- Demo API sync (optional) ---------- */
+      async function demoFetchSeed(){
+        // read-only seed from JSONPlaceholder (simulated)
+        try {
+          el.netText.textContent = 'Fetching demo data...';
+          const res = await fetch(DEMO_API + '?_limit=10');
+          const json = await res.json();
+          // map jsonplaceholder todo to our model
+          const seeded = json.map(src => ({
+            id: 'api-' + src.id,
+            title: src.title || 'Untitled',
+            description: src.title || '',
+            favorite: 'none',
+            createdAt: Date.now() - Math.floor(Math.random()*10000000),
+            updatedAt: null
+          }));
+          // merge without duplicating: prefer local items if they exist (by id)
+          const merged = [...items];
+          seeded.forEach(s => {
+            if (!merged.some(m => m.id === s.id)) merged.push(s);
+          });
+          items = merged;
+          saveAll(items);
+          renderList();
+          renderBoard();
+          lastSyncTime = Date.now();
+          el.lastSyncText.textContent = 'Last sync: ' + formatDate(lastSyncTime);
+          announce('Demo data fetched and merged.');
+        } catch (err) {
+          console.error('demoFetchSeed error', err);
+          announce('Failed to fetch demo data.');
+        } finally {
+          el.netText.textContent = useDemoApi ? 'Demo API (online)' : 'Local';
+          updateLastSyncDisplay();
+        }
+      }
+
+      function toggleDemoApi(){
+        useDemoApi = !useDemoApi;
+        el.btnToggleApi.textContent = 'Demo API: ' + (useDemoApi ? 'On' : 'Off');
+        el.netText.textContent = useDemoApi ? 'Demo API (online)' : 'Local';
+        if (useDemoApi) demoFetchSeed();
+        announce('Demo API ' + (useDemoApi ? 'enabled' : 'disabled') + '.');
+      }
+
+      function updateLastSyncDisplay(){
+        if (lastSyncTime) el.lastSyncText.textContent = 'Last sync: ' + formatDate(lastSyncTime);
+        else el.lastSyncText.textContent = 'Last sync: never';
+      }
+
+      /* ---------- Utilities ---------- */
+      function escapeHtml(str){
+        if (!str) return '';
+        return String(str).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+      }
+
+      /* ---------- Form submission ---------- */
+      el.itemForm.addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        // simple validation
+        const title = el.title.value.trim();
+        if (!title){
+          el.titleError.style.display = 'block';
+          el.title.focus();
+          return;
+        } else {
+          el.titleError.style.display = 'none';
+        }
+        const description = el.description.value.trim();
+        const favorite = el.favorite.value;
+
+        const id = el.itemId.value;
+        if (id){
+          updateItem(id, {title, description, favorite});
+          // focus updated item in list
+          const node = el.listContainer.querySelector('[data-id="'+id+'"]');
+          if (node) node.scrollIntoView({behavior:'smooth', block:'center'});
+        } else {
+          const newItem = createItem({title, description, favorite});
+          // after create, focus its node
+          setTimeout(()=> {
+            const node = el.listContainer.querySelector('[data-id="'+newItem.id+'"]');
+            if (node) node.scrollIntoView({behavior:'smooth', block:'center'});
+          }, 100);
+        }
+
+        resetForm();
+      });
+
+      el.cancelBtn.addEventListener('click', (e) => {
+        resetForm();
+        el.title.focus();
+        announce('Edit cancelled.');
+      });
+
+      el.btnNew.addEventListener('click', (e) => {
+        resetForm();
+        el.title.focus();
+      });
+
+      el.btnClear.addEventListener('click', resetAll);
+      el.btnExport.addEventListener('click', exportJSON);
+      el.btnImport.addEventListener('click', () => el.importFile.click());
+      el.importFile.addEventListener('change', (e) => {
+        const f = e.target.files[0];
+        if (f) importJSONFile(f);
+        e.target.value = '';
+      });
+
+      el.btnToggleApi.addEventListener('click', toggleDemoApi);
+      if (el.btnKanban){
+        el.btnKanban.addEventListener('click', () => {
+          window.location.href = 'KANBAN.HTML';
+        });
+      }
+
+      el.searchInput.addEventListener('input', () => renderList());
+      el.sortSelect.addEventListener('change', () => renderList());
+
+      // keyboard shortcut: Ctrl+N to focus title (new item)
+      window.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n'){
+          e.preventDefault();
+          resetForm();
+          el.title.focus();
+        }
+      });
+
+      /* ---------- Init ---------- */
+      function init(){
+        if (!requireAuth()) return;
+        items = loadAll();
+        el.netText.textContent = 'Local';
+        el.btnToggleApi.textContent = 'Demo API: Off';
+        renderList();
+        renderBoard();
+        updateLastSyncDisplay();
+
+        // show quick accessibility tip
+        console.info('CRUD App initialized. Shortcuts: Ctrl+N (new), Ctrl+Z (undo after delete).');
+      }
+
+      // expose some functions for debugging from console (optional)
+      window.CRUD_APP = {
+        get items(){ return items; },
+        saveAll,
+        loadAll,
+        resetAll,
+        createItem,
+        updateItem,
+        deleteItem
+      };
+
+      // run
+      init();
+
+      /* ---------- Logout ---------- */
+      if (el.btnLogout){
+        el.btnLogout.addEventListener('click', () => {
+          localStorage.removeItem(AUTH_KEY);
+          sessionStorage.removeItem(AUTH_KEY);
+          window.location.href = 'LOGIN.HTML';
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

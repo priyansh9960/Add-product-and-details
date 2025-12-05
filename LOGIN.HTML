@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Login • CRUD Kanban</title>
+  <style>
+    :root{
+      --bg:#0f1724; --glass:rgba(255,255,255,0.06); --muted:#9aa6bd; --accent:#6ee7b7; --warn:#f59e0b;
+      --radius:16px; --card:#0b1220;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    html,body{height:100%}
+    body{
+      margin:0; color:#e6eef6; background: radial-gradient(1200px 600px at 10% 10%, #0b1430 0%, #071028 30%, #061425 60%),
+      radial-gradient(1000px 500px at 90% 90%, #0c1836 0%, #071228 40%, #061425 70%);
+      display:grid; place-items:center; overflow:hidden;
+    }
+    .scene{
+      position:absolute; inset:0; pointer-events:none; filter:blur(40px); opacity:0.5;
+    }
+    .blob{position:absolute; width:260px; height:260px; border-radius:50%; filter:saturate(110%)}
+    .blob.a{background:#6ee7b7; top:10%; left:10%; opacity:0.25; animation:driftA 18s ease-in-out infinite alternate}
+    .blob.b{background:#60a5fa; bottom:5%; right:15%; opacity:0.25; animation:driftB 22s ease-in-out infinite alternate}
+    .blob.c{background:#f472b6; top:60%; left:30%; opacity:0.15; animation:driftC 26s ease-in-out infinite alternate}
+
+    .card{
+      width:100%; max-width:420px; background:linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.03));
+      border:1px solid rgba(255,255,255,0.08); border-radius:var(--radius);
+      box-shadow: 0 20px 40px rgba(2,6,23,0.6);
+      padding:22px; position:relative;
+    }
+    .card.login-anim{animation:lift 0.9s ease-in-out forwards}
+    .progress{position:absolute; top:0; left:0; height:3px; width:0%; background:linear-gradient(90deg, var(--accent), #3ee8c0)}
+    .card.login-anim .progress{animation:load 1.2s ease forwards}
+    .brand{display:flex; align-items:center; gap:10px; margin-bottom:14px}
+    .brand .logo{width:36px; height:36px; border-radius:10px; background:linear-gradient(140deg, var(--accent), #3ee8c0); box-shadow:0 8px 20px rgba(110,231,183,0.35)}
+    .brand h1{font-size:18px; margin:0}
+    .muted{color:var(--muted); font-size:13px}
+
+    label{display:block; font-size:13px; color:var(--muted); margin-bottom:6px}
+    input{width:100%; padding:12px; border-radius:10px; border:1px solid rgba(255,255,255,0.08); background:rgba(0,0,0,0.2); color:#e6eef6}
+    .row{margin-bottom:12px}
+    .actions{display:flex; align-items:center; justify-content:space-between; gap:12px}
+    .checkbox{display:flex; align-items:center; gap:8px; font-size:13px; color:var(--muted)}
+    button{padding:10px 14px; border-radius:10px; border:none; cursor:pointer; font-weight:600}
+    .primary{background:linear-gradient(90deg, var(--accent), #3ee8c0); color:#063b2f}
+    .ghost{background:transparent; border:1px dashed rgba(255,255,255,0.08); color:#e6eef6}
+    .error{color:#ff6b6b; font-size:12px; display:none}
+    .hint{font-size:12px; color:var(--muted)}
+    .footer{margin-top:10px; display:flex; justify-content:space-between; align-items:center}
+    
+    .eye{position:absolute; right:12px; top:34px; cursor:pointer; color:var(--muted)}
+    .row.pass{position:relative}
+
+    .spinner{width:16px; height:16px; border-radius:50%; border:2px solid rgba(255,255,255,0.35); border-top-color:#063b2f; display:inline-block; margin-left:8px; animation:spin 0.8s linear infinite}
+    #successOverlay{position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(2,6,23,0.6); backdrop-filter:blur(4px); z-index:50}
+    #successOverlay.show{display:flex}
+    .success{background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); border-radius:18px; padding:24px; text-align:center; box-shadow:0 20px 40px rgba(2,6,23,0.6)}
+    .success svg{width:96px; height:96px; display:block; margin:0 auto 10px}
+    .ring{stroke:var(--accent); stroke-width:6; fill:none; stroke-linecap:round; stroke-dasharray:280; stroke-dashoffset:280; animation:ringDraw 0.9s ease forwards}
+    .check{stroke:#063b2f; stroke-width:6; fill:none; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:60; stroke-dashoffset:60; animation:checkDraw 0.7s 0.5s ease forwards}
+    .sr-only{position:absolute!important; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0}
+
+    @keyframes driftA{from{transform:translate(0,0)} to{transform:translate(20px, -30px) scale(1.06)}}
+    @keyframes driftB{from{transform:translate(0,0)} to{transform:translate(-25px, 20px) scale(1.05)}}
+    @keyframes driftC{from{transform:translate(0,0)} to{transform:translate(15px, 25px) scale(1.04)}}
+    @keyframes lift{0%{transform:translateY(0) scale(1)} 50%{transform:translateY(-6px) scale(1.01)} 100%{transform:translateY(-10px) scale(1.02)}}
+    @keyframes load{from{width:0%} to{width:100%}}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    @keyframes ringDraw{to{stroke-dashoffset:0}}
+    @keyframes checkDraw{to{stroke-dashoffset:0}}
+  </style>
+</head>
+<body>
+  <div class="scene">
+    <div class="blob a"></div>
+    <div class="blob b"></div>
+    <div class="blob c"></div>
+  </div>
+
+  <main class="card" role="form" aria-labelledby="title">
+    <div class="progress" id="progress"></div>
+    <div class="brand">
+      <div class="logo" aria-hidden="true"></div>
+      <div>
+        <h1 id="title">Welcome back</h1>
+        <div class="muted">Sign in to access your CRUD Kanban</div>
+      </div>
+    </div>
+
+    <form id="loginForm" novalidate>
+      <div class="row">
+        <label for="email">Email</label>
+        <input id="email" type="email" placeholder="you@example.com" required />
+        <div id="emailErr" class="error">Enter a valid email.</div>
+      </div>
+      <div class="row pass">
+        <label for="password">Password</label>
+        <input id="password" type="password" placeholder="At least 4 characters" required minlength="4" />
+        <span id="togglePass" class="eye" aria-label="Show password" title="Show/Hide">👁️</span>
+        <div id="passErr" class="error">Password must be at least 4 characters.</div>
+      </div>
+      <div class="row" id="confirmRow" style="display:none">
+        <label for="confirm">Confirm Password</label>
+        <input id="confirm" type="password" placeholder="Repeat password" minlength="4" />
+        <div id="confirmErr" class="error">Passwords do not match.</div>
+      </div>
+      <div class="actions">
+        <label class="checkbox"><input id="remember" type="checkbox" /> Remember me</label>
+        <button class="primary" type="submit">Sign In</button>
+      </div>
+      <div id="authErr" class="error" style="margin-top:6px">Invalid email or password.</div>
+    </form>
+
+    <div class="footer">
+      <span class="hint">Tip: First sign-in creates your local session.</span>
+      <div style="display:flex; gap:8px">
+        <button id="toggleMode" class="ghost" type="button">Create account</button>
+        <button id="demoFill" class="ghost" type="button">Use demo</button>
+      </div>
+    </div>
+  </main>
+
+  <div id="successOverlay" aria-live="polite" aria-label="Login success">
+    <div class="success">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <circle class="ring" cx="60" cy="60" r="45"></circle>
+        <path class="check" d="M40 62 L54 76 L82 48"></path>
+      </svg>
+      <div>Welcome!</div>
+    </div>
+  </div>
+  <div id="loginAnnounce" class="sr-only" aria-live="polite"></div>
+
+  <script>
+    const AUTH_KEY = 'crud_app_auth_v1';
+    const USERS_KEY = 'crud_app_users_v1';
+    const form = document.getElementById('loginForm');
+    const email = document.getElementById('email');
+    const password = document.getElementById('password');
+    const remember = document.getElementById('remember');
+    const emailErr = document.getElementById('emailErr');
+    const passErr = document.getElementById('passErr');
+    const togglePass = document.getElementById('togglePass');
+    const demoFill = document.getElementById('demoFill');
+    const toggleMode = document.getElementById('toggleMode');
+    const confirmRow = document.getElementById('confirmRow');
+    const confirm = document.getElementById('confirm');
+    const confirmErr = document.getElementById('confirmErr');
+    const authErr = document.getElementById('authErr');
+    let mode = 'login';
+
+    // If already authed, go straight to app
+    (function(){
+      try {
+        const local = localStorage.getItem(AUTH_KEY);
+        const session = sessionStorage.getItem(AUTH_KEY);
+        if (local || session) window.location.href = 'INDEX.HTML';
+      } catch {}
+    })();
+
+    togglePass.addEventListener('click', () => {
+      const isText = password.type === 'text';
+      password.type = isText ? 'password' : 'text';
+      togglePass.textContent = isText ? '👁️' : '🙈';
+    });
+
+    demoFill.addEventListener('click', () => {
+      email.value = 'demo@example.com';
+      password.value = 'demo1234';
+      remember.checked = true;
+    });
+
+    toggleMode.addEventListener('click', () => {
+      mode = mode === 'login' ? 'signup' : 'login';
+      confirmRow.style.display = mode === 'signup' ? 'block' : 'none';
+      document.querySelector('button[type="submit"]').textContent = mode === 'signup' ? 'Create Account' : 'Sign In';
+      toggleMode.textContent = mode === 'signup' ? 'Sign in instead' : 'Create account';
+      authErr.style.display = 'none';
+    });
+
+    async function hash(text){
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+      return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+    }
+
+    function getUsers(){
+      try { return JSON.parse(localStorage.getItem(USERS_KEY)) || []; } catch { return []; }
+    }
+
+    function saveUsers(users){
+      try { localStorage.setItem(USERS_KEY, JSON.stringify(users)); } catch {}
+    }
+
+    function startLoginAnimation(){
+      const card = document.querySelector('.card');
+      const btn = form.querySelector('button[type="submit"]');
+      email.disabled = true; password.disabled = true; remember.disabled = true; btn.disabled = true;
+      card.classList.add('login-anim');
+      document.getElementById('loginAnnounce').textContent = 'Signing in…';
+      const sp = document.createElement('span'); sp.className = 'spinner'; btn.appendChild(sp);
+      setTimeout(() => { document.getElementById('successOverlay').classList.add('show'); }, 900);
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const em = email.value.trim();
+      const pw = password.value.trim();
+      const validEmail = /.+@.+\..+/.test(em);
+      const validPass = pw.length >= 4;
+      emailErr.style.display = validEmail ? 'none' : 'block';
+      passErr.style.display = validPass ? 'none' : 'block';
+      if (!validEmail || !validPass) return;
+      authErr.style.display = 'none';
+
+      if (mode === 'signup'){
+        const cpw = confirm.value.trim();
+        const match = cpw === pw;
+        confirmErr.style.display = match ? 'none' : 'block';
+        if (!match) return;
+        const users = getUsers();
+        const exists = users.some(u => u.email.toLowerCase() === em.toLowerCase());
+        const ph = await hash(pw);
+        if (!exists){ users.push({email: em, passHash: ph}); saveUsers(users); }
+        const payload = JSON.stringify({email: em, ts: Date.now()});
+        try { if (remember.checked) localStorage.setItem(AUTH_KEY, payload); else sessionStorage.setItem(AUTH_KEY, payload);} catch {}
+        startLoginAnimation();
+        setTimeout(() => { window.location.href = 'INDEX.HTML'; }, 1800);
+        return;
+      }
+
+      const users = getUsers();
+      const user = users.find(u => u.email.toLowerCase() === em.toLowerCase());
+      if (!user){ authErr.textContent = 'No account found. Create one first.'; authErr.style.display = 'block'; return; }
+      const ph = await hash(pw);
+      if (ph !== user.passHash){ authErr.textContent = 'Invalid email or password.'; authErr.style.display = 'block'; return; }
+      const payload = JSON.stringify({email: em, ts: Date.now()});
+      try { if (remember.checked) localStorage.setItem(AUTH_KEY, payload); else sessionStorage.setItem(AUTH_KEY, payload);} catch {}
+      startLoginAnimation();
+      setTimeout(() => { window.location.href = 'INDEX.HTML'; }, 1800);
+    });
+  </script>
+</body>
+</html>
